@@ -1,7 +1,7 @@
 {% comment %} Deposit notice. Guests tend to skip small print, so this is loud on
    purpose: filled, bordered, with a warning badge, and placed right above
    the buy button so it can't be scrolled past. {% endcomment %}
-{% if EVENT.deposit %}
+{% if EVENT.deposit and not EVENT.sold_out %}
 <div class="deposit" role="note">
   <span class="deposit__badge" aria-hidden="true">!</span>
   <p class="deposit__text">

@@ -146,6 +146,16 @@ a{ color: inherit; }
 .buy-button:hover{ transform: translateY(-2px); box-shadow: 0 18px 40px rgba(198,160,106,.4), inset 0 1px 0 rgba(255,246,222,.7), inset 0 -2px 0 rgba(90,55,25,.35); }
 .buy-button:focus-visible, .ghost-button:focus-visible{ outline: 2px solid var(--gold-hi); outline-offset: 3px; }
 .buy-button--big{ min-height: 62px; font-size: 1.08rem; }
+/* sold out: visibly dead — no shine, muted, not clickable */
+.buy-button.is-disabled{
+  cursor: not-allowed;
+  pointer-events: none;
+  background: linear-gradient(180deg, #6B5A55, #4A3D3A);
+  color: rgba(246,234,214,.75);
+  box-shadow: none;
+  filter: saturate(.6);
+}
+.buy-button.is-disabled::before, .buy-button.is-disabled::after{ display: none; animation: none; }
 .buy-button--small{ min-height: 46px; padding: .6em 1.2em; font-size: .86rem; letter-spacing: .16em; }
 
 .ghost-button{

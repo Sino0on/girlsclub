@@ -28,6 +28,9 @@ GATEWAYS = {
 
 def buy(request):
     event = EventSettings.load()
+    if event.sold_out:
+        messages.info(request, "Билеты распроданы.")
+        return redirect("event:home")
     if request.method == "POST":
         form = OrderForm(request.POST, deposit=event.deposit)
         if form.is_valid():

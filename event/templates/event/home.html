@@ -96,7 +96,7 @@
     <div class="ticket hero-in" style="--d:4">
       {% include "event/_price.html" %}
       {% include "event/_deposit.html" %}
-      <a href="{{ BUY_URL }}" class="buy-button" id="heroBuy"><span>Купить билет</span></a>
+      {% if EVENT.sold_out %}<span class="buy-button is-disabled" id="heroBuy" role="button" aria-disabled="true"><span>Sold out</span></span>{% else %}<a href="{{ BUY_URL }}" class="buy-button" id="heroBuy"><span>Купить билет</span></a>{% endif %}
     </div>
   </div>
 
@@ -317,7 +317,7 @@
     <div class="ticket ticket--final">
       {% include "event/_price.html" %}
       {% include "event/_deposit.html" %}
-      <a href="{{ BUY_URL }}" class="buy-button buy-button--big" id="finalBuy"><span>Купить билет</span></a>
+      {% if EVENT.sold_out %}<span class="buy-button buy-button--big is-disabled" id="finalBuy" role="button" aria-disabled="true"><span>Sold out</span></span>{% else %}<a href="{{ BUY_URL }}" class="buy-button buy-button--big" id="finalBuy"><span>Купить билет</span></a>{% endif %}
     </div>
     <p class="finale__whisper">Ваше место в этой истории уже ждёт вас</p>
   </div>
@@ -337,7 +337,7 @@
     <strong>{{ TICKET_PRICE_KGS }} сом</strong>
     {% if EVENT.deposit %}<span class="buybar__deposit">+ депозит {{ EVENT.deposit }} на&nbsp;месте</span>{% else %}<span>{% if EVENT.is_early %}до {{ EVENT.early_until|date:"j E" }}{% else %}билет{% endif %}</span>{% endif %}
   </div>
-  <a href="{{ BUY_URL }}" class="buy-button buy-button--small"><span>Купить билет</span></a>
+  {% if EVENT.sold_out %}<span class="buy-button buy-button--small is-disabled" role="button" aria-disabled="true"><span>Sold out</span></span>{% else %}<a href="{{ BUY_URL }}" class="buy-button buy-button--small"><span>Купить билет</span></a>{% endif %}
 </div>
 
 {% endblock %}

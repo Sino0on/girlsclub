@@ -39,6 +39,11 @@ class EventSettings(models.Model):
             "ещё действует ранняя цена)."
         ),
     )
+    sold_out = models.BooleanField(
+        "Билеты распроданы",
+        default=False,
+        help_text="Включите — кнопки «Купить билет» станут неактивными «Sold out», а оформление закроется.",
+    )
     seats_limited = models.BooleanField("Показывать «количество мест ограничено»", default=True)
     deposit = models.PositiveIntegerField(
         "Депозит на месте, сом", default=2000, help_text="0 — блок о депозите не показывается."

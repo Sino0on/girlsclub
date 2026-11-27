@@ -11,5 +11,5 @@
       <span>после {{ EVENT.early_until|date:"j E" }}</span><b>{{ EVENT.price_late }} сом</b>
     </li>
   </ul>
-  {% if EVENT.seats_limited %}<p class="price__limit">Количество мест ограничено</p>{% endif %}
+  {% if EVENT.sold_out %}<p class="price__limit">Все билеты распроданы</p>{% elif EVENT.seats_limited %}<p class="price__limit">Количество мест ограничено</p>{% endif %}
 </div>
