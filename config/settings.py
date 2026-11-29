@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "event",
     "tickets",
+    "voting",
 ]
 
 MIDDLEWARE = [

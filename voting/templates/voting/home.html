@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Голосование — Girls Club{% endblock %}
+{% block body_class %}vote-page{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/vote.css' %}">{% endblock %}
+
+{% block body %}
+<main class="vote" id="vote"
+      data-state-url="{% url 'voting:state' %}"
+      data-cast-url="{% url 'voting:cast' %}"
+      data-status="{{ status }}"
+      data-seconds-left="{{ voting.seconds_left|default_if_none:'' }}">
+  {% csrf_token %}
+  <header class="vote__head">
+    <img class="vote__logo" src="{% static 'img/nights/girls-club-logo.webp' %}" alt="Girls Club">
+    <h1 class="vote__title">{{ voting.title }}</h1>
+    {% if voting.subtitle %}<p class="vote__subtitle">{{ voting.subtitle }}</p>{% endif %}
+    <p class="vote__status vote__status--{{ status }}" id="voteStatus" aria-live="polite">
+      {% if status == "open" %}Голосование идёт{% elif status == "closed" %}Голосование завершено{% else %}Голосование скоро начнётся{% endif %}
+    </p>
+  </header>
+
+  {% if contestants %}
+  <ol class="vote__grid" id="voteGrid">
+    {% for c in contestants %}
+    <li class="contestant" data-id="{{ c.id }}" data-name="{{ c.name }}">
+      <div class="contestant__arch">
+        {% if c.photo %}<img src="{{ c.photo.url }}" alt="{{ c.name }}" loading="lazy">{% else %}<span class="contestant__initial">{{ c.name|first }}</span>{% endif %}
+        <span class="contestant__crown" aria-hidden="true">♛</span>
+      </div>
+      <h2 class="contestant__name">{{ c.name }}</h2>
+      {% if c.description %}<p class="contestant__desc">{{ c.description }}</p>{% endif %}
+      <div class="contestant__meter"{% if not voting.show_counts %} hidden{% endif %}>
+        <div class="contestant__bar"><span style="width:{% if total %}{% widthratio c.n total 100 %}{% else %}0{% endif %}%"></span></div>
+        <p class="contestant__count"><b class="js-votes">{{ c.n }}</b> <span class="js-word">голосов</span> · <span class="js-pct">{% if total %}{% widthratio c.n total 100 %}{% else %}0{% endif %}</span>%</p>
+      </div>
+      <button type="button" class="buy-button contestant__btn js-vote"{% if status != "open" %} disabled{% endif %}><span>Голосовать</span></button>
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="vote__total"{% if not voting.show_counts %} hidden{% endif %}>Всего голосов: <b id="voteTotal">{{ total }}</b></p>
+  {% else %}
+  <p class="vote__empty">Участницы скоро появятся.</p>
+  {% endif %}
+
+  <p class="vote__mine" id="voteMine" hidden></p>
+</main>
+
+<div class="vsheet" id="vsheet" hidden>
+  <div class="vsheet__backdrop" data-close></div>
+  <div class="vsheet__card" role="dialog" aria-modal="true" aria-labelledby="vsheetTitle">
+    <button type="button" class="vsheet__x" data-close aria-label="Закрыть">×</button>
+    <p class="vsheet__eyebrow">Ваш голос за</p>
+    <h2 class="vsheet__title" id="vsheetTitle"></h2>
+
+    <div class="vsheet__step" id="vsheetPick">
+      <p class="vsheet__text">Чтобы подтвердить, что вы гость вечера, загрузите <b>фото или скриншот QR-кода вашего билета</b> — из письма или из Telegram.</p>
+      <label class="buy-button vsheet__upload">
+        <input type="file" accept="image/*" id="vsheetFile">
+        <span>Загрузить QR-код</span>
+      </label>
+      <p class="vsheet__hint">Один билет — один голос. Изменить голос нельзя.</p>
+    </div>
+
+    <div class="vsheet__step" id="vsheetBusy" hidden>
+      <div class="vsheet__spinner" aria-hidden="true"></div>
+      <p class="vsheet__text">Проверяем билет…</p>
+    </div>
+
+    <div class="vsheet__step" id="vsheetResult" hidden>
+      <div class="vsheet__icon" id="vsheetIcon" aria-hidden="true"></div>
+      <p class="vsheet__msg" id="vsheetMsg"></p>
+      <button type="button" class="ghost-button vsheet__again" id="vsheetAgain" hidden>Загрузить другое фото</button>
+      <button type="button" class="buy-button vsheet__done" data-close id="vsheetDone" hidden><span>Готово</span></button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/vendor/jsQR.js' %}"></script>
+<script src="{% static 'js/vote.js' %}" defer></script>
+{% endblock %}
