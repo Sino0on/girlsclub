@@ -96,7 +96,13 @@ class VotingSettings(models.Model):
 
 
 class Vote(models.Model):
-    ticket = models.OneToOneField(Ticket, on_delete=models.CASCADE, related_name="vote", verbose_name="Билет")
+    # Anyone can vote now; one vote per browser, identified by a long-lived
+    # random cookie. `ticket` is kept for votes cast the old QR way.
+    voter = models.CharField("Голосующий (cookie)", max_length=64, unique=True, null=True, blank=True)
+    ip = models.GenericIPAddressField("IP", null=True, blank=True)
+    ticket = models.OneToOneField(
+        Ticket, on_delete=models.CASCADE, related_name="vote", verbose_name="Билет", null=True, blank=True
+    )
     contestant = models.ForeignKey(Contestant, on_delete=models.CASCADE, related_name="votes", verbose_name="Участница")
     created_at = models.DateTimeField("Когда", auto_now_add=True)
 
@@ -106,4 +112,4 @@ class Vote(models.Model):
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.ticket} → {self.contestant}"
+        return f"Голос за {self.contestant}"

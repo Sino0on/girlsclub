@@ -33,7 +33,6 @@ class VotingSettingsAdmin(admin.ModelAdmin):
     fieldsets = (
         ("Запуск", {"fields": ("status_display", "is_open", "duration_minutes", "results_link")}),
         ("Страница", {"fields": ("title", "subtitle", "show_counts")}),
-        ("Кто может голосовать", {"fields": ("tickets_since", "require_check_in")}),
     )
     readonly_fields = ("status_display", "results_link")
 
@@ -66,14 +65,10 @@ class VotingSettingsAdmin(admin.ModelAdmin):
 
 @admin.register(Vote)
 class VoteAdmin(admin.ModelAdmin):
-    list_display = ("created_at", "contestant", "ticket", "buyer")
+    list_display = ("created_at", "contestant", "ip", "voter")
     list_filter = ("contestant",)
-    list_select_related = ("contestant", "ticket__order")
-    readonly_fields = ("ticket", "contestant", "created_at")
-
-    @admin.display(description="Покупатель")
-    def buyer(self, obj):
-        return obj.ticket.order.full_name
+    list_select_related = ("contestant",)
+    readonly_fields = ("contestant", "created_at", "ip", "voter", "ticket")
 
     def has_add_permission(self, request):
         return False

@@ -6,7 +6,6 @@
   var STATE_URL = root.dataset.stateUrl;
   var CAST_URL = root.dataset.castUrl;
   var csrf = (root.querySelector("[name=csrfmiddlewaretoken]") || {}).value || "";
-  var TOKEN_RE = /([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/;
   var POLL_MS = 2000;
 
   var statusEl = document.getElementById("voteStatus");
@@ -21,6 +20,8 @@
 
   // ---- per-browser memory of "I voted for X" (convenience only; the
   // server is what actually enforces one vote per ticket) ----
+  var voted = false;
+  function lockVoted() { voted = true; renderStatus(); }
   function remember(id) { try { localStorage.setItem("gc_vote", String(id)); } catch (e) {} }
   function recalled() { try { return localStorage.getItem("gc_vote"); } catch (e) { return null; } }
 
@@ -49,7 +50,7 @@
     else text = "Голосование скоро начнётся";
     statusEl.textContent = text;
     statusEl.className = "vote__status vote__status--" + cls;
-    var canVote = cls === "open";
+    var canVote = cls === "open" && !voted;
     cards.forEach(function (c) { c.querySelector(".js-vote").disabled = !canVote; });
     root.classList.toggle("is-closed", cls === "closed");
   }
@@ -89,7 +90,8 @@
   }
 
   function showMine() {
-    var id = recalled(), card = id && byId[id];
+    var id = root.dataset.mine || recalled(), card = id && byId[id];
+    if (id) voted = true;
     if (!card) return;
     mineEl.hidden = false;
     mineEl.textContent = "Вы проголосовали за " + card.dataset.name + " ✦";
@@ -102,10 +104,8 @@
   var stepPick = document.getElementById("vsheetPick");
   var stepBusy = document.getElementById("vsheetBusy");
   var stepResult = document.getElementById("vsheetResult");
-  var fileInput = document.getElementById("vsheetFile");
   var iconEl = document.getElementById("vsheetIcon");
   var msgEl = document.getElementById("vsheetMsg");
-  var againBtn = document.getElementById("vsheetAgain");
   var doneBtn = document.getElementById("vsheetDone");
   var chosen = null;
 
@@ -117,7 +117,6 @@
     chosen = card;
     sheetTitle.textContent = card.dataset.name;
     step(stepPick);
-    fileInput.value = "";
     sheet.hidden = false;
     document.body.classList.add("vsheet-open");
   }
@@ -126,12 +125,11 @@
     document.body.classList.remove("vsheet-open");
   }
 
-  function result(ok, message, retry) {
+  function result(ok, message) {
     step(stepResult);
     iconEl.className = "vsheet__icon vsheet__icon--" + (ok ? "ok" : "bad");
     iconEl.textContent = ok ? "✓" : "!";
     msgEl.textContent = message;
-    againBtn.hidden = !retry;
     doneBtn.hidden = false;
   }
 
@@ -141,74 +139,79 @@
   });
   sheet.addEventListener("click", function (e) { if (e.target.closest("[data-close]")) closeSheet(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !sheet.hidden) closeSheet(); });
-  againBtn.addEventListener("click", function () { step(stepPick); fileInput.value = ""; fileInput.click(); });
 
-  // Decode the QR in the browser: draw the photo onto a canvas at a few
-  // sizes (big photos make jsQR slow, tiny QRs in a full screenshot need
-  // the full size) and take the first hit.
-  function decodeFile(file) {
-    return new Promise(function (resolve, reject) {
-      var url = URL.createObjectURL(file);
-      var img = new Image();
-      img.onload = function () {
-        URL.revokeObjectURL(url);
-        var canvas = document.createElement("canvas");
-        var ctx = canvas.getContext("2d", { willReadFrequently: true });
-        var longest = Math.max(img.naturalWidth, img.naturalHeight);
-        var sizes = [1200, 1800, 800, 2600].map(function (s) { return Math.min(s, longest); });
-        var tried = {};
-        for (var i = 0; i < sizes.length; i++) {
-          var scale = sizes[i] / longest;
-          var w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale);
-          if (tried[w]) continue;
-          tried[w] = true;
-          canvas.width = w; canvas.height = h;
-          ctx.drawImage(img, 0, 0, w, h);
-          var code = jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: "attemptBoth" });
-          if (code && code.data) return resolve(code.data);
-        }
-        reject(new Error("no_qr"));
-      };
-      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("bad_image")); };
-      img.src = url;
-    });
-  }
-
-  fileInput.addEventListener("change", function () {
-    var file = fileInput.files && fileInput.files[0];
-    if (!file || !chosen) return;
+  document.getElementById("vsheetConfirm").addEventListener("click", function () {
+    if (!chosen) return;
     step(stepBusy);
-    decodeFile(file)
-      .then(function (text) {
-        var m = text.match(TOKEN_RE);
-        if (!m) throw new Error("not_ticket");
-        return fetch(CAST_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
-          body: JSON.stringify({ token: m[1], contestant: chosen.dataset.id }),
-        }).then(function (r) { return r.json(); });
-      })
+    var body = new FormData();
+    body.append("contestant", chosen.dataset.id);
+    fetch(CAST_URL, { method: "POST", headers: { "X-CSRFToken": csrf }, body: body, credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
       .then(function (data) {
-        if (data.ok) {
-          remember(data.contestant);
-          showMine();
-          result(true, data.message, false);
-        } else {
-          result(false, data.message, data.reason === "not_found");
+        if (data.ok || data.reason === "used") {
+          if (data.ok) { remember(data.contestant); showMine(); }
+          lockVoted();
         }
+        result(!!data.ok, data.message);
       })
-      .catch(function (err) {
-        var msg = {
-          no_qr: "Не удалось найти QR-код на фото. Попробуйте скриншот покрупнее, где QR виден целиком.",
-          not_ticket: "Это не QR-код билета Girls Club.",
-          bad_image: "Не удалось открыть файл. Выберите фото или скриншот.",
-        }[err && err.message] || "Ошибка связи. Попробуйте ещё раз.";
-        result(false, msg, true);
-      });
+      .catch(function () { result(false, "Ошибка связи. Попробуйте ещё раз."); });
   });
 
+  // ---- photo viewer: tap a photo to open it full screen; tap the photo
+  // again to zoom in 2.5x around that point (drag/scroll to look around),
+  // tap again to zoom out; × or Esc closes ----
+  var lb = document.getElementById("lightbox");
+  var lbStage = document.getElementById("lightboxStage");
+  var lbImg = document.getElementById("lightboxImg");
+  var lbName = document.getElementById("lightboxName");
+  var lbHint = document.getElementById("lightboxHint");
+  var ZOOM = 2.5;
+
+  function lbZoom(on, x, y) {
+    if (!on) {
+      lb.classList.remove("is-zoomed");
+      lbImg.style.width = lbImg.style.height = "";
+      lbStage.scrollTo(0, 0);
+      lbHint.textContent = "Нажмите на фото, чтобы приблизить";
+      return;
+    }
+    var r = lbImg.getBoundingClientRect();
+    var fx = (x - r.left) / r.width, fy = (y - r.top) / r.height;
+    var w = r.width * ZOOM, h = r.height * ZOOM;
+    lb.classList.add("is-zoomed");
+    lbImg.style.width = w + "px";
+    lbImg.style.height = h + "px";
+    lbStage.scrollLeft = fx * w - lbStage.clientWidth / 2;
+    lbStage.scrollTop = fy * h - lbStage.clientHeight / 2;
+    lbHint.textContent = "Листайте, чтобы рассмотреть · нажмите, чтобы отдалить";
+  }
+  function lbOpen(btn) {
+    lbImg.src = btn.dataset.src;
+    lbImg.alt = btn.closest(".contestant").dataset.name;
+    lbName.textContent = lbImg.alt;
+    lbZoom(false);
+    lb.hidden = false;
+    document.body.classList.add("vsheet-open");
+  }
+  function lbClose() {
+    lb.hidden = true;
+    lbZoom(false);
+    document.body.classList.remove("vsheet-open");
+  }
+  root.addEventListener("click", function (e) {
+    var z = e.target.closest(".js-zoom");
+    if (z) lbOpen(z);
+  });
+  lbImg.addEventListener("click", function (e) {
+    e.stopPropagation();
+    lbZoom(!lb.classList.contains("is-zoomed"), e.clientX, e.clientY);
+  });
+  lbStage.addEventListener("click", function (e) { if (e.target === lbStage) lbClose(); });
+  document.getElementById("lightboxClose").addEventListener("click", lbClose);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !lb.hidden) lbClose(); });
+
   setInterval(renderStatus, 1000);
-  renderStatus();
   showMine();
+  renderStatus();
   poll();
 })();

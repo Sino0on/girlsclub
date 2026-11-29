@@ -213,3 +213,48 @@
 /* the WhatsApp bubble would sit on top of the vote buttons */
 .vote-page .whatsapp-widget{ display: none; }
 .vote-page [hidden]{ display: none !important; }
+
+/* ---- photo viewer ---- */
+.contestant__zoom{
+  display: block; width: 100%; height: 100%;
+  padding: 0; border: 0; background: none;
+  cursor: zoom-in;
+}
+.lightbox{ position: fixed; inset: 0; z-index: 120; background: rgba(10,5,6,.96); }
+.lightbox__stage{
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+  padding: 56px 12px 72px;
+}
+.lightbox__stage img{
+  max-width: 100%; max-height: 100%;
+  object-fit: contain;
+  border-radius: 6px;
+  cursor: zoom-in;
+  user-select: none; -webkit-user-select: none;
+}
+.lightbox.is-zoomed .lightbox__stage{
+  display: block;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0;
+}
+.lightbox.is-zoomed .lightbox__stage img{ max-width: none; max-height: none; border-radius: 0; cursor: zoom-out; }
+.lightbox__x{
+  position: absolute; top: calc(8px + env(safe-area-inset-top)); right: 10px; z-index: 2;
+  width: 46px; height: 46px; border-radius: 50%;
+  border: 1px solid var(--line); background: rgba(28,15,16,.8);
+  color: var(--gold-hi); font-size: 1.9rem; line-height: 1; cursor: pointer;
+}
+.lightbox__name{
+  position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 16px; right: 70px; margin: 0;
+  font-family: var(--caps); color: var(--gold-hi); font-size: 1.1rem; text-align: left;
+  pointer-events: none;
+}
+.lightbox__hint{
+  position: absolute; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom)); margin: 0;
+  text-align: center; font-size: .95rem; color: var(--champagne); opacity: .75;
+  pointer-events: none;
+}
+.lightbox.is-zoomed .lightbox__name, .lightbox.is-zoomed .lightbox__hint{ text-shadow: 0 1px 6px #000; }
