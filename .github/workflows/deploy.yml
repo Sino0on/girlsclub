@@ -1,0 +1,64 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Prepare SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Deploy on server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" 'bash -s' <<'EOF'
+          set -euo pipefail
+          cd /home/projects/girlsclub
+          BRANCH=main
+          if [ "$(git rev-parse --abbrev-ref HEAD)" != "$BRANCH" ]; then
+            echo "На сервере выбрана другая ветка, деплой остановлен"; exit 1
+          fi
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "На сервере есть незакоммиченные изменения, деплой остановлен без изменений:"
+            git status --short
+            exit 1
+          fi
+          git pull --ff-only origin "$BRANCH"
+          echo "Версия: $(git log --oneline -1)"
+          docker compose  up -d --build
+          sleep 15
+          docker compose  ps
+          bad=$(docker compose  ps -a --format '{{.Service}} {{.State}} {{.ExitCode}}' | awk '$2=="restarting" || $2=="dead" || ($2=="exited" && $3!="0")')
+          if [ -n "$bad" ]; then
+            echo "Есть упавшие контейнеры: $bad"; docker compose  logs --tail 50; exit 1
+          fi
+          EOF
+
+      - name: Check site
+        run: |
+          for i in $(seq 1 12); do
+            code=$(curl -s -o /dev/null -m 15 -w '%{http_code}' https://girlsclub.ques.kg/ || true)
+            echo "https://girlsclub.ques.kg/ -> $code"
+            if [ "$code" -ge 200 ] && [ "$code" -lt 500 ]; then exit 0; fi
+            sleep 10
+          done
+          echo "Сайт не отвечает после деплоя"; exit 1
